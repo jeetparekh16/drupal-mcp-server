@@ -21,6 +21,13 @@ mcp_gateway.settings:
         retention_days:
           type: integer
           label: 'Days to keep audit records (0 = forever)'
+    oauth:
+      type: mapping
+      label: 'OAuth'
+      mapping:
+        enabled:
+          type: boolean
+          label: 'Allow MCP clients to connect with OAuth 2.1'
     allowed_origins:
       type: sequence
       label: 'Allowed browser origins'

@@ -7,6 +7,7 @@ namespace Drupal\mcp_gateway\Server;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\mcp_gateway\AuditLogger;
+use Drupal\mcp_gateway\Authentication\ScopedAccount;
 use Drupal\mcp_gateway\Exception\McpToolException;
 use Drupal\mcp_gateway\McpToolInterface;
 use Drupal\mcp_gateway\McpToolPluginManager;
@@ -170,6 +171,12 @@ final class McpServer {
     $started = hrtime(TRUE);
 
     if (!$tool->access($account)->isAllowed()) {
+      // Tell the model whether to ask the user for a wider OAuth scope or
+      // whether the Drupal account itself lacks the permission.
+      if ($account instanceof ScopedAccount && $tool->access($account->getAccount())->isAllowed()) {
+        $this->auditLogger->log($account, $name, $arguments, AuditLogger::DENIED, 'Outside OAuth scope', $started);
+        return self::result($id, self::toolError(sprintf('Permission denied: this connection was not granted the "%1$s" tool. Sign in again and approve the "tool:%1$s" or "mcp:write" scope.', $name)));
+      }
       $this->auditLogger->log($account, $name, $arguments, AuditLogger::DENIED, 'Missing tool permission', $started);
       return self::result($id, self::toolError(sprintf('Permission denied: your Drupal account may not use the "%s" tool.', $name)));
     }

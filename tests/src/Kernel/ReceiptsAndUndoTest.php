@@ -41,7 +41,7 @@ final class ReceiptsAndUndoTest extends KernelTestBase {
     $this->installEntitySchema('user');
     $this->installEntitySchema('node');
     $this->installSchema('node', ['node_access']);
-    $this->installSchema('mcp_gateway', ['mcp_gateway_token', 'mcp_gateway_audit', 'mcp_gateway_receipt']);
+    $this->installSchema('mcp_gateway', ['mcp_gateway_token', 'mcp_gateway_audit', 'mcp_gateway_receipt', 'mcp_gateway_oauth_client', 'mcp_gateway_oauth_code', 'mcp_gateway_oauth_token']);
     $this->installConfig(['system', 'filter', 'node', 'mcp_gateway']);
 
     NodeType::create(['type' => 'article', 'name' => 'Article'])->save();

@@ -44,7 +44,8 @@ flowchart LR
 
 | Layer | What it does |
 |---|---|
-| `McpTokenAuth` | A Drupal **authentication provider** for `Authorization: Bearer mcp_…`. Tokens are 192-bit random values; only a SHA-256 hash is stored. Blocked users are rejected immediately. |
+| `McpTokenAuth` | A Drupal **authentication provider** for bearer tokens: OAuth access tokens (`mcpat_…`, narrowed to their scopes) or personal tokens (`mcp_…`). Only SHA-256 hashes are stored. Blocked users are rejected immediately. |
+| `OAuthServer` | A minimal **OAuth 2.1 authorization server** following the MCP authorization spec: discovery metadata, dynamic client registration, authorization code with mandatory PKCE, refresh token rotation, resource indicators. |
 | `McpController` | MCP [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) endpoint. Returns `401` with `WWW-Authenticate` when unauthenticated, `202` for notifications, and checks `Origin` to block DNS-rebinding attacks. |
 | `McpServer` | Transport-independent JSON-RPC 2.0 handler. Negotiates protocol versions `2025-11-25`, `2025-06-18` and `2025-03-26`. Tool failures go back to the model as `isError` results it can recover from; internal exceptions are logged, never leaked. |
 | `McpTool` plugins | Each tool is a plugin discovered by a PHP attribute, so any module can add tools. |
@@ -73,12 +74,21 @@ drush en mcp_gateway
 ```
 
 1. **Grant permissions** at *People → Permissions*: "Connect AI assistants via MCP" plus one permission per tool (for example, give editors `create_draft`, and reviewers only the read tools).
-2. **Create a token**: each user opens the **MCP tokens** tab on their profile (`/user/{uid}/mcp-tokens`), picks an expiry, and copies the token. It is shown once.
+2. **Connect**: clients that support MCP sign in (OAuth) only need the URL; the user approves on a Drupal consent screen. For other clients, each user can create a personal token on the **MCP tokens** tab of their profile (`/user/{uid}/mcp-tokens`). It is shown once.
 3. **Optional settings** at *Configuration → Web services → MCP Gateway*: enable or disable tools, cap search results, set audit retention, allow browser origins.
 
 ## Connect an AI assistant
 
-**Clients that support remote MCP servers** (Streamable HTTP): add a server with
+**Clients that support MCP sign in (OAuth 2.1):** add `https://your-site.example/mcp` as a remote server. That's all: the client discovers the site, registers itself, and opens a Drupal consent screen like this one, where the user chooses what to allow.
+
+> **Allow Research Assistant to use Demo Health Site?**
+> Research Assistant wants to act as **maria** through the MCP endpoint. It will get at most your own permissions, and every action is recorded in the audit log.
+> It asks to: *Search and read content you can see*
+> **[Allow]** **[Deny]**
+
+Users see and disconnect connected apps on their **MCP tokens** tab.
+
+**Clients with a token field** (Streamable HTTP): add a server with
 
 - URL: `https://your-site.example/mcp`
 - Header: `Authorization: Bearer mcp_your_token`
@@ -111,6 +121,25 @@ curl -s https://your-site.example/mcp \
   -H "Authorization: Bearer mcp_your_token" -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_content","arguments":{"query":"grant"}}}'
 ```
+
+## OAuth 2.1 and per tool scopes
+
+The site acts as the authorization server for its own MCP endpoint, as described in the [MCP authorization specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization):
+
+| Step | Endpoint | Standard |
+|---|---|---|
+| A 401 from `/mcp` points to the resource metadata | `WWW-Authenticate: Bearer resource_metadata="…"` | RFC 9728 |
+| Resource metadata names the authorization server | `/.well-known/oauth-protected-resource/mcp` | RFC 9728 |
+| Authorization server metadata | `/.well-known/oauth-authorization-server` | RFC 8414 |
+| Client registers itself (public clients only) | `POST /oauth/register` | RFC 7591 |
+| User logs in to Drupal and approves on a consent screen | `GET /oauth/authorize` | OAuth 2.1, PKCE S256 required |
+| Code exchanged for tokens, bound to `/mcp` | `POST /oauth/token` | RFC 7636, RFC 8707 |
+
+**Scopes:** `mcp:read` (all read-only tools, the default), `mcp:write` (all tools), or one tool at a time with `tool:<id>`, for example `tool:search_content`. A token can use a tool only if three things allow it: the admin enabled the tool, the user's role has the tool's permission, and the token's scope covers it. Scopes are enforced through Drupal's own permission check (a scoped account wrapper), so every tool listing and call applies them with no separate code path.
+
+**Hardening:** codes are single use and expire in 10 minutes; a failed PKCE check burns the code; refresh tokens rotate, and reusing an old one revokes every token from that sign in; redirect URIs must be HTTPS or loopback, and requests with an unknown client or unregistered redirect show an error page instead of redirecting, so the endpoint cannot be used as an open redirector; registration is rate limited per IP address.
+
+**Verified with the official MCP SDK's OAuth client:** it discovers the server, registers, completes sign in with PKCE through the consent screen, and calls tools within its granted scope, while a tool outside the scope is refused.
 
 ## Add your own tool
 
@@ -155,8 +184,8 @@ final class CountOpenRequests extends McpToolBase {
 
 ## Quality
 
-- **36 PHPUnit tests, 518 assertions**: unit (schema validation), kernel (every tool, permission matrix, hidden content leaks, receipts and undo safety rules, audit log, tokens) and functional (real HTTP requests, token UI, admin pages).
-- **Verified with the official MCP SDK** (`@modelcontextprotocol/sdk`) against a live Drupal 11 site.
+- **43 PHPUnit tests, 631 assertions**: unit (schema validation), kernel (every tool, permission matrix, hidden content leaks, receipts and undo safety rules, OAuth codes, PKCE, refresh rotation and reuse detection, scope enforcement, audit log, tokens) and functional (the full OAuth flow over HTTP, consent and deny, open redirect protection, token UI, admin pages).
+- **Verified with the official MCP SDK** (`@modelcontextprotocol/sdk`) against a live Drupal 11 site, including its OAuth client.
 - **Drupal and DrupalPractice coding standards**: zero errors (`phpcs --standard=phpcs.xml.dist`).
 - **GitHub Actions CI** on stable Drupal 11 and the 11.x development branch.
 - Built on current Drupal 11 APIs: PHP attribute plugin discovery, object-oriented `#[Hook]` implementations, autowired services and constructor property promotion.
@@ -171,7 +200,7 @@ vendor/bin/phpunit -c web/core --testdox web/modules/custom/mcp_gateway/tests
 
 ## Security notes
 
-- Tokens are bearer credentials: use HTTPS, prefer expiring tokens, and revoke them from the profile tab. Deleting a user deletes their tokens.
+- Tokens are bearer credentials: use HTTPS, prefer OAuth (short lived access tokens, scoped) or expiring personal tokens, and revoke them from the profile tab. Deleting a user revokes all their tokens.
 - Hidden and nonexistent content return the same message, so the gateway never confirms that content a user cannot see exists.
 - Long argument values are truncated in the audit log so it does not become a second copy of your content.
 - Unknown arguments are rejected (`additionalProperties: false`), and all queries go through the Entity API with access checks.
@@ -180,7 +209,7 @@ vendor/bin/phpunit -c web/core --testdox web/modules/custom/mcp_gateway/tests
 
 - MCP **resources** for content types and taxonomies
 - Media and taxonomy tools
-- OAuth 2.1 authorization (MCP auth spec) alongside personal tokens
+- Client ID metadata documents (the newer MCP alternative to dynamic registration)
 - Content moderation integration (submit drafts into an editorial workflow state)
 
 ## License

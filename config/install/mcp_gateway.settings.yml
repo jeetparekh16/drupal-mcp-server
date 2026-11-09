@@ -12,3 +12,5 @@ audit:
   enabled: true
   retention_days: 90
 allowed_origins: []
+oauth:
+  enabled: true

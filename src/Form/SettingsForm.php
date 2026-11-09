@@ -105,6 +105,12 @@ final class SettingsForm extends ConfigFormBase {
       '#min' => 0,
       '#default_value' => $config->get('audit.retention_days'),
     ];
+    $form['oauth_enabled'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Let MCP clients sign in with OAuth 2.1'),
+      '#description' => $this->t('Clients that follow the MCP authorization spec discover this site, register, and send users to a Drupal consent screen. Tokens are limited to the scopes the user approves. Turn off to allow personal tokens only.'),
+      '#default_value' => $config->get('oauth.enabled'),
+    ];
     $form['allowed_origins'] = [
       '#type' => 'textarea',
       '#title' => $this->t('Allowed browser origins'),
@@ -125,6 +131,7 @@ final class SettingsForm extends ConfigFormBase {
       ->set('audit.enabled', (bool) $form_state->getValue('audit_enabled'))
       ->set('audit.retention_days', (int) $form_state->getValue('retention_days'))
       ->set('allowed_origins', $origins)
+      ->set('oauth.enabled', (bool) $form_state->getValue('oauth_enabled'))
       ->save();
     parent::submitForm($form, $form_state);
   }

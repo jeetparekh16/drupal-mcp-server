@@ -9,6 +9,7 @@ use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\Url;
 use Drupal\mcp_gateway\AuditLogger;
+use Drupal\mcp_gateway\OAuth\OAuthServer;
 use Drupal\mcp_gateway\TokenRepository;
 use Drupal\user\UserInterface;
 
@@ -22,14 +23,16 @@ final class McpGatewayHooks {
   public function __construct(
     private readonly AuditLogger $auditLogger,
     private readonly TokenRepository $tokens,
+    private readonly OAuthServer $oauth,
   ) {}
 
   /**
-   * Implements hook_cron(): purge audit records past the retention period.
+   * Implements hook_cron(): purge expired audit records, codes and tokens.
    */
   #[Hook('cron')]
   public function cron(): void {
     $this->auditLogger->purgeExpired();
+    $this->oauth->purgeExpired();
   }
 
   /**
@@ -38,6 +41,7 @@ final class McpGatewayHooks {
   #[Hook('user_delete')]
   public function userDelete(UserInterface $account): void {
     $this->tokens->revokeAllForUser((int) $account->id());
+    $this->oauth->revokeAllForUser((int) $account->id());
   }
 
   /**

@@ -40,3 +40,83 @@ mcp_gateway.user_tokens:
     parameters:
       user:
         type: entity:user
+
+# OAuth 2.1 for MCP clients (MCP authorization spec).
+mcp_gateway.oauth_protected_resource:
+  path: '/.well-known/oauth-protected-resource'
+  defaults:
+    _controller: '\Drupal\mcp_gateway\Controller\OAuthController::protectedResource'
+  methods: [GET]
+  requirements:
+    # Public by design: OAuth discovery, registration and token endpoints
+    # must be reachable before a client has credentials. The authorize page
+    # sends anonymous users to log in.
+    _access: 'TRUE'
+  options:
+    no_cache: TRUE
+
+mcp_gateway.oauth_protected_resource_mcp:
+  path: '/.well-known/oauth-protected-resource/mcp'
+  defaults:
+    _controller: '\Drupal\mcp_gateway\Controller\OAuthController::protectedResource'
+  methods: [GET]
+  requirements:
+    # Public by design: OAuth discovery, registration and token endpoints
+    # must be reachable before a client has credentials. The authorize page
+    # sends anonymous users to log in.
+    _access: 'TRUE'
+  options:
+    no_cache: TRUE
+
+mcp_gateway.oauth_authorization_server:
+  path: '/.well-known/oauth-authorization-server'
+  defaults:
+    _controller: '\Drupal\mcp_gateway\Controller\OAuthController::authorizationServer'
+  methods: [GET]
+  requirements:
+    # Public by design: OAuth discovery, registration and token endpoints
+    # must be reachable before a client has credentials. The authorize page
+    # sends anonymous users to log in.
+    _access: 'TRUE'
+  options:
+    no_cache: TRUE
+
+mcp_gateway.oauth_register:
+  path: '/oauth/register'
+  defaults:
+    _controller: '\Drupal\mcp_gateway\Controller\OAuthController::register'
+  methods: [POST]
+  requirements:
+    # Public by design: OAuth discovery, registration and token endpoints
+    # must be reachable before a client has credentials. The authorize page
+    # sends anonymous users to log in.
+    _access: 'TRUE'
+  options:
+    no_cache: TRUE
+
+mcp_gateway.oauth_authorize:
+  path: '/oauth/authorize'
+  defaults:
+    _controller: '\Drupal\mcp_gateway\Controller\OAuthController::authorize'
+    _title: 'Connect an AI assistant'
+  methods: [GET, POST]
+  requirements:
+    # Public by design: OAuth discovery, registration and token endpoints
+    # must be reachable before a client has credentials. The authorize page
+    # sends anonymous users to log in.
+    _access: 'TRUE'
+  options:
+    no_cache: TRUE
+
+mcp_gateway.oauth_token:
+  path: '/oauth/token'
+  defaults:
+    _controller: '\Drupal\mcp_gateway\Controller\OAuthController::token'
+  methods: [POST]
+  requirements:
+    # Public by design: OAuth discovery, registration and token endpoints
+    # must be reachable before a client has credentials. The authorize page
+    # sends anonymous users to log in.
+    _access: 'TRUE'
+  options:
+    no_cache: TRUE

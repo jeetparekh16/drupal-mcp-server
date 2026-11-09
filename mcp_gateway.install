@@ -50,6 +50,7 @@ function mcp_gateway_schema(): array {
   ];
 
   $schema['mcp_gateway_receipt'] = mcp_gateway_receipt_schema();
+  $schema += mcp_gateway_oauth_schema();
 
   return $schema;
 }
@@ -95,4 +96,73 @@ function mcp_gateway_update_11001(): string {
   $tools = (array) $config->get('enabled_tools');
   $config->set('enabled_tools', array_values(array_unique(array_merge($tools, ['undo_change', 'list_changes']))))->save();
   return 'Added change receipts. The undo_change and list_changes tools are enabled; grant their permissions to the roles that should use them.';
+}
+
+/**
+ * Schema for OAuth clients, authorization codes and tokens.
+ */
+function mcp_gateway_oauth_schema(): array {
+  return [
+    'mcp_gateway_oauth_client' => [
+      'description' => 'MCP clients registered through dynamic client registration (public clients).',
+      'fields' => [
+        'client_id' => ['type' => 'varchar_ascii', 'length' => 64, 'not null' => TRUE],
+        'name' => ['type' => 'varchar', 'length' => 128, 'not null' => TRUE, 'default' => ''],
+        'redirect_uris' => ['type' => 'text', 'size' => 'normal', 'not null' => TRUE],
+        'created' => ['type' => 'int', 'not null' => TRUE, 'default' => 0],
+        'last_used' => ['type' => 'int', 'not null' => TRUE, 'default' => 0],
+      ],
+      'primary key' => ['client_id'],
+    ],
+    'mcp_gateway_oauth_code' => [
+      'description' => 'Single-use authorization codes. Only a SHA-256 hash is stored.',
+      'fields' => [
+        'code_hash' => ['type' => 'char', 'length' => 64, 'not null' => TRUE],
+        'client_id' => ['type' => 'varchar_ascii', 'length' => 64, 'not null' => TRUE],
+        'uid' => ['type' => 'int', 'unsigned' => TRUE, 'not null' => TRUE],
+        'redirect_uri' => ['type' => 'text', 'size' => 'normal', 'not null' => TRUE],
+        'scope' => ['type' => 'text', 'size' => 'normal', 'not null' => TRUE],
+        'code_challenge' => ['type' => 'varchar_ascii', 'length' => 128, 'not null' => TRUE],
+        'resource' => ['type' => 'varchar', 'length' => 255, 'not null' => TRUE, 'default' => ''],
+        'expires' => ['type' => 'int', 'not null' => TRUE, 'default' => 0],
+      ],
+      'primary key' => ['code_hash'],
+      'indexes' => ['expires' => ['expires'], 'uid' => ['uid']],
+    ],
+    'mcp_gateway_oauth_token' => [
+      'description' => 'OAuth access and refresh tokens. Only SHA-256 hashes are stored.',
+      'fields' => [
+        'token_hash' => ['type' => 'char', 'length' => 64, 'not null' => TRUE],
+        'type' => ['type' => 'varchar_ascii', 'length' => 8, 'not null' => TRUE, 'description' => 'access or refresh.'],
+        'client_id' => ['type' => 'varchar_ascii', 'length' => 64, 'not null' => TRUE],
+        'uid' => ['type' => 'int', 'unsigned' => TRUE, 'not null' => TRUE],
+        'scope' => ['type' => 'text', 'size' => 'normal', 'not null' => TRUE],
+        'resource' => ['type' => 'varchar', 'length' => 255, 'not null' => TRUE, 'default' => ''],
+        'family' => ['type' => 'varchar_ascii', 'length' => 32, 'not null' => TRUE, 'description' => 'Tokens from one authorization; revoked together on refresh token reuse.'],
+        'created' => ['type' => 'int', 'not null' => TRUE, 'default' => 0],
+        'expires' => ['type' => 'int', 'not null' => TRUE, 'default' => 0],
+        'revoked' => ['type' => 'int', 'size' => 'tiny', 'not null' => TRUE, 'default' => 0],
+      ],
+      'primary key' => ['token_hash'],
+      'indexes' => [
+        'family' => ['family'],
+        'user_client' => ['uid', 'client_id'],
+        'expires' => ['expires'],
+      ],
+    ],
+  ];
+}
+
+/**
+ * Add OAuth 2.1 sign in for MCP clients.
+ */
+function mcp_gateway_update_11002(): string {
+  $schema = \Drupal::database()->schema();
+  foreach (mcp_gateway_oauth_schema() as $table => $definition) {
+    if (!$schema->tableExists($table)) {
+      $schema->createTable($table, $definition);
+    }
+  }
+  \Drupal::configFactory()->getEditable('mcp_gateway.settings')->set('oauth.enabled', TRUE)->save();
+  return 'MCP clients can now connect with OAuth 2.1. Turn it off at Configuration > Web services > MCP Gateway if you only want personal tokens.';
 }

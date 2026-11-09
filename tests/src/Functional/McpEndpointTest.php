@@ -52,7 +52,8 @@ final class McpEndpointTest extends BrowserTestBase {
 
     $response = $this->post($ping);
     $this->assertSame(401, $response->getStatusCode());
-    $this->assertSame('Bearer realm="mcp"', $response->getHeaderLine('WWW-Authenticate'));
+    $this->assertStringStartsWith('Bearer realm="mcp"', $response->getHeaderLine('WWW-Authenticate'));
+    $this->assertStringContainsString('resource_metadata="', $response->getHeaderLine('WWW-Authenticate'));
 
     $this->assertSame(401, $this->post($ping, 'mcp_' . str_repeat('a', 48))->getStatusCode());
 

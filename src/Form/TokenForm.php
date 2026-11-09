@@ -12,6 +12,7 @@ use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Url;
+use Drupal\mcp_gateway\OAuth\OAuthServer;
 use Drupal\mcp_gateway\TokenRepository;
 use Drupal\user\UserInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -25,6 +26,7 @@ final class TokenForm extends FormBase {
     private readonly TokenRepository $tokens,
     private readonly DateFormatterInterface $dateFormatter,
     private readonly TimeInterface $time,
+    private readonly OAuthServer $oauth,
   ) {}
 
   /**
@@ -35,6 +37,7 @@ final class TokenForm extends FormBase {
       $container->get(TokenRepository::class),
       $container->get('date.formatter'),
       $container->get('datetime.time'),
+      $container->get(OAuthServer::class),
     );
   }
 
@@ -122,6 +125,34 @@ final class TokenForm extends FormBase {
       ];
     }
 
+    $grants = $this->oauth->grantsForUser((int) $user->id());
+    if ($grants) {
+      $form['apps'] = [
+        '#type' => 'details',
+        '#title' => $this->t('Connected apps (OAuth)'),
+        '#open' => TRUE,
+      ];
+      $form['apps']['connected'] = [
+        '#type' => 'tableselect',
+        '#header' => [
+          'name' => $this->t('App'),
+          'scopes' => $this->t('Allowed to'),
+          'last_used' => $this->t('Last used'),
+        ],
+        '#options' => array_combine(array_column($grants, 'client_id'), array_map(fn(array $grant) => [
+          'name' => $grant['name'],
+          'scopes' => implode(', ', $grant['scopes']),
+          'last_used' => $grant['last_used'] ? $this->dateFormatter->formatTimeDiffSince($grant['last_used']) . ' ' . $this->t('ago') : $this->t('never'),
+        ], $grants)),
+      ];
+      $form['apps']['disconnect'] = [
+        '#type' => 'submit',
+        '#value' => $this->t('Disconnect selected apps'),
+        '#submit' => ['::disconnectSubmit'],
+        '#limit_validation_errors' => [['connected']],
+      ];
+    }
+
     $form['new'] = [
       '#type' => 'details',
       '#title' => $this->t('Create a token'),
@@ -164,6 +195,18 @@ final class TokenForm extends FormBase {
     // never stored in the session or a message queue.
     $form_state->set('new_token', $token);
     $form_state->setRebuild();
+  }
+
+  /**
+   * Submit handler: disconnects the selected OAuth apps.
+   */
+  public function disconnectSubmit(array &$form, FormStateInterface $form_state): void {
+    $uid = (int) $form_state->get('uid');
+    $count = 0;
+    foreach (array_filter((array) $form_state->getValue('connected')) as $client_id) {
+      $count += (int) ($this->oauth->revokeClientForUser((string) $client_id, $uid) > 0);
+    }
+    $this->messenger()->addStatus($this->formatPlural($count, 'Disconnected 1 app.', 'Disconnected @count apps.'));
   }
 
   /**

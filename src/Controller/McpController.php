@@ -8,6 +8,8 @@ use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\DependencyInjection\AutowireTrait;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Session\AccountProxyInterface;
+use Drupal\Core\Url;
+use Drupal\mcp_gateway\OAuth\ScopeResolver;
 use Drupal\mcp_gateway\Server\McpServer;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -39,8 +41,14 @@ final class McpController implements ContainerInjectionInterface {
     }
 
     if ($this->currentUser->isAnonymous()) {
-      $response = $this->json(McpServer::error(NULL, McpServer::INVALID_REQUEST, 'Authentication required. Send "Authorization: Bearer <token>" with a token created at /user/{uid}/mcp-tokens.'), 401);
-      $response->headers->set('WWW-Authenticate', 'Bearer realm="mcp"');
+      $response = $this->json(McpServer::error(NULL, McpServer::INVALID_REQUEST, 'Authentication required. Sign in with OAuth, or send "Authorization: Bearer <token>" with a token created at /user/{uid}/mcp-tokens.'), 401);
+      $challenge = 'Bearer realm="mcp"';
+      if ($this->configFactory->get('mcp_gateway.settings')->get('oauth.enabled')) {
+        // Tells MCP clients where to discover how to sign in (RFC 9728).
+        $metadata = Url::fromRoute('mcp_gateway.oauth_protected_resource_mcp', [], ['absolute' => TRUE])->toString();
+        $challenge .= sprintf(', resource_metadata="%s", scope="%s"', $metadata, ScopeResolver::DEFAULT_SCOPE);
+      }
+      $response->headers->set('WWW-Authenticate', $challenge);
       return $response;
     }
     if (!$this->currentUser->hasPermission('use mcp gateway')) {

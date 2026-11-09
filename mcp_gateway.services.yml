@@ -21,6 +21,11 @@ services:
   mcp_gateway.receipt_store:
     alias: Drupal\mcp_gateway\ReceiptStore
 
+  Drupal\mcp_gateway\OAuth\OAuthServer:
+    arguments: ['@database', '@datetime.time']
+  Drupal\mcp_gateway\OAuth\ScopeResolver:
+    arguments: ['@plugin.manager.mcp_tool', '@config.factory']
+
   Drupal\mcp_gateway\Server\ArgumentValidator: {}
 
   Drupal\mcp_gateway\Server\McpServer:
@@ -39,6 +44,6 @@ services:
 
   mcp_gateway.authentication.token:
     class: Drupal\mcp_gateway\Authentication\Provider\McpTokenAuth
-    arguments: ['@Drupal\mcp_gateway\TokenRepository', '@entity_type.manager']
+    arguments: ['@Drupal\mcp_gateway\TokenRepository', '@entity_type.manager', '@Drupal\mcp_gateway\OAuth\OAuthServer', '@Drupal\mcp_gateway\OAuth\ScopeResolver', '@config.factory']
     tags:
       - { name: authentication_provider, provider_id: mcp_token, priority: 100 }
