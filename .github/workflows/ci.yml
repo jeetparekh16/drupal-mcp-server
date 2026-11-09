@@ -15,14 +15,17 @@ jobs:
         include:
           - drupal: '^11.2'
             php: '8.3'
+            lint: false
           - drupal: '11.x-dev'
             php: '8.4'
+            # Coding standards run once, with the newest coder rules.
+            lint: true
     env:
       SIMPLETEST_DB: sqlite://localhost//tmp/test.sqlite
       SIMPLETEST_BASE_URL: http://127.0.0.1:8080
       BROWSERTEST_OUTPUT_DIRECTORY: /tmp/browser_output
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           path: mcp_gateway
 
@@ -43,6 +46,7 @@ jobs:
           ln -s "$GITHUB_WORKSPACE/mcp_gateway" web/modules/custom/mcp_gateway
 
       - name: Coding standards (Drupal, DrupalPractice)
+        if: matrix.lint
         working-directory: mcp_gateway
         run: ../drupal/vendor/bin/phpcs --standard=phpcs.xml.dist
 
