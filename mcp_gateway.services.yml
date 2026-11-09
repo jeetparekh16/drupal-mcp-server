@@ -16,6 +16,11 @@ services:
   mcp_gateway.audit_logger:
     alias: Drupal\mcp_gateway\AuditLogger
 
+  Drupal\mcp_gateway\ReceiptStore:
+    arguments: ['@database', '@datetime.time', '@uuid']
+  mcp_gateway.receipt_store:
+    alias: Drupal\mcp_gateway\ReceiptStore
+
   Drupal\mcp_gateway\Server\ArgumentValidator: {}
 
   Drupal\mcp_gateway\Server\McpServer:

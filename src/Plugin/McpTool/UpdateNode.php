@@ -8,7 +8,8 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\mcp_gateway\Attribute\McpTool;
 use Drupal\mcp_gateway\Exception\McpToolException;
-use Drupal\mcp_gateway\McpToolBase;
+use Drupal\mcp_gateway\ContentWriteToolBase;
+use Drupal\mcp_gateway\ReceiptStore;
 
 /**
  * Edits the title or body of existing content as a new revision.
@@ -16,10 +17,10 @@ use Drupal\mcp_gateway\McpToolBase;
 #[McpTool(
   id: 'update_node',
   label: new TranslatableMarkup('Update content item'),
-  description: 'Change the title and/or body of an existing content item you are allowed to edit. Saves a new revision with a log message, so every AI edit can be reviewed and reverted. Does not change publication status.',
+  description: 'Change the title and/or body of an existing content item you are allowed to edit. Saves a new revision with a log message and returns a receipt; undo_change can restore the previous revision. Does not change publication status.',
   readOnly: FALSE,
 )]
-final class UpdateNode extends McpToolBase {
+final class UpdateNode extends ContentWriteToolBase {
 
   /**
    * {@inheritdoc}
@@ -46,6 +47,7 @@ final class UpdateNode extends McpToolBase {
       throw new McpToolException('Nothing to update: provide "title", "body" or both.');
     }
     $node = $this->loadNode((int) $arguments['nid'], $account, 'update');
+    $revision_before = (int) $node->getRevisionId();
 
     $changed = [];
     if (isset($arguments['title']) && $arguments['title'] !== $node->label()) {
@@ -67,15 +69,8 @@ final class UpdateNode extends McpToolBase {
       return ['updated' => FALSE, 'nid' => (int) $node->id(), 'message' => 'No changes: the values were already the same.'];
     }
 
-    $node->setNewRevision();
-    $node->setRevisionUserId($account->id());
-    $node->setRevisionCreationTime(\Drupal::time()->getRequestTime());
-    $node->setRevisionLogMessage('Edited by an AI assistant via MCP. ' . ($arguments['revision_log'] ?? ''));
-    $violations = $node->validate()->getEntityViolations();
-    if (count($violations)) {
-      throw new McpToolException('Validation failed: ' . $violations->get(0)->getMessage());
-    }
-    $node->save();
+    $this->saveRevision($node, (int) $account->id(), 'Edited by an AI assistant via MCP. ' . ($arguments['revision_log'] ?? ''));
+    $receipt = $this->receipts->record($account, $this->getPluginId(), ReceiptStore::UPDATE, $node, $revision_before, $changed);
 
     return [
       'updated' => TRUE,
@@ -83,6 +78,7 @@ final class UpdateNode extends McpToolBase {
       'changed_fields' => $changed,
       'revision_id' => (int) $node->getRevisionId(),
       'url' => $node->toUrl('canonical', ['absolute' => TRUE])->toString(),
+      'receipt' => $receipt,
     ];
   }
 

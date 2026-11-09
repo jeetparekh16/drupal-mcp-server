@@ -43,7 +43,7 @@ final class McpServerTest extends KernelTestBase {
     $this->installEntitySchema('user');
     $this->installEntitySchema('node');
     $this->installSchema('node', ['node_access']);
-    $this->installSchema('mcp_gateway', ['mcp_gateway_token', 'mcp_gateway_audit']);
+    $this->installSchema('mcp_gateway', ['mcp_gateway_token', 'mcp_gateway_audit', 'mcp_gateway_receipt']);
     $this->installConfig(['system', 'filter', 'node', 'mcp_gateway']);
     $this->config('system.site')->set('name', 'Test Health Site')->save();
 

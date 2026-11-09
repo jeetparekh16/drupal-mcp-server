@@ -25,7 +25,7 @@ final class TokenRepositoryTest extends KernelTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
-    $this->installSchema('mcp_gateway', ['mcp_gateway_token', 'mcp_gateway_audit']);
+    $this->installSchema('mcp_gateway', ['mcp_gateway_token', 'mcp_gateway_audit', 'mcp_gateway_receipt']);
     $this->tokens = $this->container->get(TokenRepository::class);
   }
 

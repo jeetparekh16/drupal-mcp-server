@@ -23,6 +23,7 @@ Organizations want AI help with their content, but they cannot give a model an a
 
 - **The AI is never more powerful than the person using it.** Each token belongs to one Drupal user. The gateway uses Drupal's own authentication and access systems, so it inherits every permission, node grant and field access rule.
 - **AI drafts, humans publish.** `create_draft` always saves content unpublished. `update_node` saves a new revision with a log message and never changes publication status, so every AI edit can be reviewed and reverted.
+- **Every change has a receipt, and every receipt can be undone.** Write tools return a structured receipt (who, which tool, revision before and after, fields changed). `undo_change` reverses it by restoring the previous revision as a new one, and refuses if anyone edited the content since, so later work is never lost. This is the "governed action, verification and recovery" layer the [Drupal AI Initiative](https://www.drupal.org/about/ai/initiatives) lists as missing for agents acting on Drupal.
 - **Everything is audited.** Each call is logged with the user, tool, arguments, outcome and duration, viewable at *Reports → MCP audit log*.
 - **Admins stay in control.** Tools can be switched off site-wide, and each tool has its own permission per role.
 
@@ -58,6 +59,8 @@ flowchart LR
 | `get_node` | read | One item in full: body as plain text plus every field the user may view. |
 | `create_draft` | write | New content, **always unpublished**, owned by the user, with a revision log. |
 | `update_node` | write | Edit title or body as a **new revision**; respects "edit own/any" permissions. |
+| `undo_change` | write | Reverse a change by its receipt: revert an edit to the previous revision, or delete an untouched draft. Refuses if the content changed since. |
+| `list_changes` | read | Receipts for one content item, newest first, including which were undone. |
 
 Tools return both readable JSON text and MCP `structuredContent`, and carry `readOnlyHint` / `idempotentHint` annotations so clients can ask for confirmation before write operations.
 
@@ -152,7 +155,7 @@ final class CountOpenRequests extends McpToolBase {
 
 ## Quality
 
-- **31 PHPUnit tests, 373 assertions**: unit (schema validation), kernel (every tool, permission matrix, hidden-content leaks, audit log, tokens) and functional (real HTTP requests, token UI, admin pages).
+- **36 PHPUnit tests, 518 assertions**: unit (schema validation), kernel (every tool, permission matrix, hidden content leaks, receipts and undo safety rules, audit log, tokens) and functional (real HTTP requests, token UI, admin pages).
 - **Verified with the official MCP SDK** (`@modelcontextprotocol/sdk`) against a live Drupal 11 site.
 - **Drupal and DrupalPractice coding standards**: zero errors (`phpcs --standard=phpcs.xml.dist`).
 - **GitHub Actions CI** on stable Drupal 11 and the 11.x development branch.

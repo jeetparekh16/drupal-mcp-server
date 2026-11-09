@@ -5,6 +5,8 @@ enabled_tools:
   - get_node
   - create_draft
   - update_node
+  - undo_change
+  - list_changes
 max_results: 25
 audit:
   enabled: true

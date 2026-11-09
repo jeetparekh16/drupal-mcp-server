@@ -49,5 +49,50 @@ function mcp_gateway_schema(): array {
     ],
   ];
 
+  $schema['mcp_gateway_receipt'] = mcp_gateway_receipt_schema();
+
   return $schema;
+}
+
+/**
+ * Schema for change receipts.
+ */
+function mcp_gateway_receipt_schema(): array {
+  return [
+    'description' => 'A receipt for every change an AI assistant made, used to verify and undo it.',
+    'fields' => [
+      'id' => ['type' => 'varchar_ascii', 'length' => 36, 'not null' => TRUE, 'description' => 'Receipt UUID.'],
+      'uid' => ['type' => 'int', 'unsigned' => TRUE, 'not null' => TRUE, 'default' => 0],
+      'tool' => ['type' => 'varchar_ascii', 'length' => 64, 'not null' => TRUE, 'default' => ''],
+      'operation' => ['type' => 'varchar_ascii', 'length' => 16, 'not null' => TRUE, 'default' => '', 'description' => 'create, update or undo.'],
+      'entity_type' => ['type' => 'varchar_ascii', 'length' => 32, 'not null' => TRUE, 'default' => 'node'],
+      'entity_id' => ['type' => 'int', 'unsigned' => TRUE, 'not null' => TRUE, 'default' => 0],
+      'revision_before' => ['type' => 'int', 'unsigned' => TRUE, 'not null' => TRUE, 'default' => 0, 'description' => '0 when the change created the entity.'],
+      'revision_after' => ['type' => 'int', 'unsigned' => TRUE, 'not null' => TRUE, 'default' => 0],
+      'changed_fields' => ['type' => 'text', 'size' => 'normal', 'not null' => FALSE],
+      'undoes' => ['type' => 'varchar_ascii', 'length' => 36, 'not null' => TRUE, 'default' => ''],
+      'undone_by' => ['type' => 'varchar_ascii', 'length' => 36, 'not null' => TRUE, 'default' => ''],
+      'created' => ['type' => 'int', 'not null' => TRUE, 'default' => 0],
+    ],
+    'primary key' => ['id'],
+    'indexes' => [
+      'entity' => ['entity_type', 'entity_id'],
+      'uid' => ['uid'],
+      'created' => ['created'],
+    ],
+  ];
+}
+
+/**
+ * Add change receipts and the undo_change and list_changes tools.
+ */
+function mcp_gateway_update_11001(): string {
+  $schema = \Drupal::database()->schema();
+  if (!$schema->tableExists('mcp_gateway_receipt')) {
+    $schema->createTable('mcp_gateway_receipt', mcp_gateway_receipt_schema());
+  }
+  $config = \Drupal::configFactory()->getEditable('mcp_gateway.settings');
+  $tools = (array) $config->get('enabled_tools');
+  $config->set('enabled_tools', array_values(array_unique(array_merge($tools, ['undo_change', 'list_changes']))))->save();
+  return 'Added change receipts. The undo_change and list_changes tools are enabled; grant their permissions to the roles that should use them.';
 }

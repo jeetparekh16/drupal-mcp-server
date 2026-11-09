@@ -8,7 +8,8 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\mcp_gateway\Attribute\McpTool;
 use Drupal\mcp_gateway\Exception\McpToolException;
-use Drupal\mcp_gateway\McpToolBase;
+use Drupal\mcp_gateway\ContentWriteToolBase;
+use Drupal\mcp_gateway\ReceiptStore;
 use Drupal\node\NodeInterface;
 
 /**
@@ -17,11 +18,11 @@ use Drupal\node\NodeInterface;
 #[McpTool(
   id: 'create_draft',
   label: new TranslatableMarkup('Create draft'),
-  description: 'Create a new content item as an UNPUBLISHED draft owned by you. A human editor reviews and publishes it in Drupal. Body may contain basic HTML (p, h2, h3, ul, ol, li, a, strong, em).',
+  description: 'Create a new content item as an UNPUBLISHED draft owned by you. A human editor reviews and publishes it in Drupal. Body may contain basic HTML (p, h2, h3, ul, ol, li, a, strong, em). Returns a receipt that undo_change can reverse.',
   readOnly: FALSE,
   idempotent: FALSE,
 )]
-final class CreateDraft extends McpToolBase {
+final class CreateDraft extends ContentWriteToolBase {
 
   /**
    * {@inheritdoc}
@@ -63,15 +64,9 @@ final class CreateDraft extends McpToolBase {
     if (isset($arguments['body']) && $node->hasField('body')) {
       $node->set('body', ['value' => $arguments['body'], 'format' => $this->bodyFormat($account)]);
     }
-    $node->setNewRevision();
-    $node->setRevisionUserId($account->id());
-    $node->setRevisionLogMessage('Draft created by an AI assistant via MCP. ' . ($arguments['revision_log'] ?? ''));
-
-    $violations = $node->validate()->getEntityViolations();
-    if (count($violations)) {
-      throw new McpToolException('Validation failed: ' . $violations->get(0)->getMessage());
-    }
-    $node->save();
+    $this->saveRevision($node, (int) $account->id(), 'Draft created by an AI assistant via MCP. ' . ($arguments['revision_log'] ?? ''));
+    $fields = isset($arguments['body']) && $node->hasField('body') ? ['title', 'body'] : ['title'];
+    $receipt = $this->receipts->record($account, $this->getPluginId(), ReceiptStore::CREATE, $node, 0, $fields);
 
     return [
       'created' => TRUE,
@@ -79,7 +74,8 @@ final class CreateDraft extends McpToolBase {
       'status' => 'unpublished',
       'url' => $node->toUrl('canonical', ['absolute' => TRUE])->toString(),
       'edit_url' => $node->toUrl('edit-form', ['absolute' => TRUE])->toString(),
-      'message' => 'Draft saved. An editor must review and publish it.',
+      'message' => 'Draft saved. An editor must review and publish it. To reverse it, call undo_change with the receipt_id.',
+      'receipt' => $receipt,
     ];
   }
 
