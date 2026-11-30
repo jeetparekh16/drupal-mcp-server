@@ -111,6 +111,28 @@ final class ReceiptsAndUndoTest extends KernelTestBase {
   }
 
   /**
+   * Tests undoing an edit to content last saved before the current request.
+   *
+   * The restored revision carries its old changed time. Without refreshing it,
+   * Drupal's EntityChanged constraint rejects the save as a stale edit, which
+   * is what happens on a real site where content was written earlier.
+   */
+  public function testUndoOfOlderContentPassesValidation(): void {
+    $earlier = $this->container->get('datetime.time')->getRequestTime() - 3600;
+    $node = Node::create(['type' => 'article', 'title' => 'Grant guide', 'body' => ['value' => 'Old text', 'format' => 'plain_text'], 'uid' => $this->editor->id(), 'status' => 1, 'created' => $earlier, 'changed' => $earlier]);
+    $node->save();
+    $this->assertSame($earlier, (int) Node::load($node->id())->getChangedTime());
+
+    $update = $this->ok('update_node', ['nid' => (int) $node->id(), 'body' => 'AI text']);
+    $undo = $this->ok('undo_change', ['receipt_id' => $update['receipt']['receipt_id']]);
+
+    $this->assertSame('reverted', $undo['action']);
+    $reloaded = Node::load($node->id());
+    $this->assertSame('Old text', $reloaded->get('body')->value);
+    $this->assertGreaterThan($earlier, (int) $reloaded->getChangedTime());
+  }
+
+  /**
    * Tests that undoing an edit restores the previous revision as a new one.
    */
   public function testUndoRevertsAnEdit(): void {

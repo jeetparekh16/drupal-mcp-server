@@ -104,6 +104,10 @@ final class UndoChange extends ContentWriteToolBase {
     $previous->isDefaultRevision(TRUE);
     // Publication status is never changed by AI tools; keep it as it is now.
     $previous->setPublished($current->isPublished());
+    // The old revision carries its old changed time, which Drupal's
+    // EntityChanged constraint would read as a stale edit. Mark the restore as
+    // a fresh change, as core's revision revert form does.
+    $previous->setChangedTime(max($this->time->getRequestTime(), $current->getChangedTime()));
     $this->saveRevision($previous, (int) $account->id(), sprintf('Undo of MCP change %s, restoring revision %d.%s', $receipt['receipt_id'], $receipt['revision_before'], $reason));
 
     $undo = $this->receipts->record($account, $this->getPluginId(), ReceiptStore::UNDO, $previous, $receipt['revision_after'], $changed, $receipt['receipt_id']);

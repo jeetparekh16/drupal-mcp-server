@@ -78,10 +78,10 @@ final class OAuthServerTest extends KernelTestBase {
    * Tests that registration only accepts safe public clients.
    */
   public function testRegistrationValidation(): void {
-    $client = $this->oauth->registerClient(['client_name' => 'Claude', 'redirect_uris' => ['https://claude.ai/api/mcp/auth_callback', 'http://localhost:6274/cb']]);
+    $client = $this->oauth->registerClient(['client_name' => 'Research Assistant', 'redirect_uris' => ['https://assistant.example.com/oauth/callback', 'http://localhost:6274/cb']]);
     $this->assertStringStartsWith('mcpc_', $client['client_id']);
     $this->assertSame('none', $client['token_endpoint_auth_method']);
-    $this->assertSame('Claude', $this->oauth->loadClient($client['client_id'])['name']);
+    $this->assertSame('Research Assistant', $this->oauth->loadClient($client['client_id'])['name']);
 
     foreach ([[], ['http://evil.example/cb'], ['javascript:alert(1)'], ['https://ok.example/cb#frag'], ['custom-scheme://cb']] as $uris) {
       $this->assertOauthError('invalid_redirect_uri', fn() => $this->oauth->registerClient(['redirect_uris' => $uris]));

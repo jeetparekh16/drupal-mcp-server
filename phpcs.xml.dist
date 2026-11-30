@@ -6,6 +6,8 @@
   <arg name="colors"/>
   <arg value="sp"/>
   <exclude-pattern>vendor/*</exclude-pattern>
+  <!-- Demo site scripts are not part of the module. -->
+  <exclude-pattern>demo/*</exclude-pattern>
 
   <rule ref="Drupal"/>
   <rule ref="DrupalPractice"/>
