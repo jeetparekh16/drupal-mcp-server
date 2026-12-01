@@ -39,6 +39,10 @@ for recipe in page_content_type article_content_type article_tags basic_html_for
   "$DRUSH" recipe "core/recipes/$recipe" >/dev/null
 done
 "$DRUSH" en mcp_gateway -y
+# The public demo console: demo sites only.
+rm -rf "$TARGET/web/modules/custom/mcp_demo"
+cp -r "$HERE/mcp_demo" "$TARGET/web/modules/custom/mcp_demo"
+"$DRUSH" en mcp_demo -y
 "$DRUSH" cr
 TOKEN_FILE="$TARGET/db/tokens.json" "$DRUSH" php:script "$HERE/seed.php"
 "$DRUSH" cr
@@ -48,6 +52,7 @@ cat <<EOF
 Demo site ready in $TARGET
   Start it:  cd $TARGET/web && php -S 127.0.0.1:8080 .ht.router.php
   Admin:     admin / $ADMIN_PASS
+  Console:   http://127.0.0.1:8080/try (no login)
   Demo:      maria / maria-demo (AI editor), sam / sam-demo (read only)
   Tokens:    $TARGET/db/tokens.json
   Smoke test (server running):  TOKEN_FILE=$TARGET/db/tokens.json $HERE/smoke.sh

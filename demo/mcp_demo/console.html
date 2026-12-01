@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try MCP Gateway | Live demo console</title>
+<style>
+  :root { --ink:#1d2433; --quiet:#5b6475; --line:#e3e6ec; --bg:#f6f7f9; --card:#fff; --ok:#1f7a4d; --okbg:#e7f5ee; --no:#b42318; --nobg:#fdecea; --acc:#2557d6; --accbg:#eaf0fd; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:#111827; color:#fff; padding:20px 28px; }
+  header h1 { margin:0 0 4px; font-size:22px; }
+  header p { margin:0; color:#c7cdd8; max-width:900px; }
+  header a { color:#9ec1ff; }
+  main { display:grid; grid-template-columns: 340px 1fr 420px; gap:20px; padding:20px 28px; align-items:start; }
+  @media (max-width: 1200px) { main { grid-template-columns: 1fr; } }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--quiet); margin:0 0 12px; }
+  .who { display:flex; gap:8px; margin-bottom:10px; }
+  .who button { flex:1; padding:10px; border:2px solid var(--line); background:#fff; border-radius:8px; cursor:pointer; font:inherit; text-align:left; }
+  .who button b { display:block; }
+  .who button span { font-size:12.5px; color:var(--quiet); }
+  .who button.on { border-color:var(--acc); background:var(--accbg); }
+  .note { font-size:13px; color:var(--quiet); margin:0 0 14px; }
+  .step { display:block; width:100%; text-align:left; padding:10px 12px; margin:0 0 8px; border:1px solid var(--line); background:#fff; border-radius:8px; cursor:pointer; font:inherit; }
+  .step:hover { border-color:var(--acc); }
+  .step small { display:block; color:var(--quiet); font-size:12.5px; }
+  .step[disabled] { opacity:.45; cursor:not-allowed; }
+  .step .n { display:inline-block; width:22px; height:22px; border-radius:50%; background:var(--acc); color:#fff; font-size:12px; text-align:center; line-height:22px; margin-right:6px; }
+  #log .entry { border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; background:#fff; }
+  .entry h3 { margin:0 0 6px; font-size:16px; }
+  .entry .ask { color:var(--quiet); font-size:13.5px; margin:0 0 10px; }
+  .badge { display:inline-block; font-size:12px; font-weight:600; padding:2px 8px; border-radius:20px; margin-right:6px; }
+  .ok { background:var(--okbg); color:var(--ok); }
+  .no { background:var(--nobg); color:var(--no); }
+  .why { background:var(--bg); border-radius:8px; padding:10px 12px; font-size:13.5px; margin-top:10px; }
+  .why b { color:var(--ink); }
+  ul.res { margin:8px 0 0; padding-left:20px; }
+  details { margin-top:10px; font-size:12.5px; }
+  details pre { background:#0f172a; color:#e2e8f0; padding:10px; border-radius:6px; overflow:auto; max-height:260px; white-space:pre-wrap; word-break:break-word; }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  th, td { text-align:left; padding:6px 4px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--quiet); font-weight:600; }
+  td.args { color:var(--quiet); max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .empty { color:var(--quiet); font-size:13.5px; }
+  .welcome { color:var(--quiet); }
+  .welcome ol { padding-left:20px; }
+  footer { padding:0 28px 28px; color:var(--quiet); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>MCP Gateway live demo console</h1>
+  <p>This page plays the part of an AI assistant connected to this Drupal site over MCP. Pick whose account the AI is working for, then click the steps. Every call goes to the real <code>/mcp</code> endpoint with that person's token, and Drupal decides what is allowed. <a href="/">About this demo</a></p>
+</header>
+<main>
+  <section class="panel">
+    <h2>1. Who is the AI working for?</h2>
+    <div class="who">
+      <button id="who-sam" class="on" data-user="sam"><b>sam</b><span>Read only reviewer</span></button>
+      <button id="who-maria" data-user="maria"><b>maria</b><span>AI assisted editor</span></button>
+    </div>
+    <p class="note" id="who-note"></p>
+    <h2>2. Click a step</h2>
+    <div id="steps"></div>
+  </section>
+
+  <section>
+    <div id="log"><div class="panel welcome">
+      <h2>How to try it</h2>
+      <ol>
+        <li>Start with <b>sam</b> and click the steps from top to bottom.</li>
+        <li>Switch to <b>maria</b> and do her steps.</li>
+        <li>Watch the audit log on the right fill up, including the refused calls.</li>
+      </ol>
+      <p>The point: the same AI gets different powers for sam and maria, because Drupal's own permissions decide. It can draft but never publish, every change can be undone, and every call is logged.</p>
+    </div></div>
+  </section>
+
+  <section class="panel">
+    <h2>Live audit log (what an admin sees)</h2>
+    <div id="audit"><p class="empty">No calls yet.</p></div>
+  </section>
+</main>
+<footer>Demo content is fictional and the site resets itself on restart. Source on <a href="https://github.com/jeetparekh16/drupal-mcp-server">GitHub</a> and <a href="https://www.drupal.org/project/mcp_gateway">drupal.org</a>.</footer>
+
+<script>
+const TOKENS = __TOKENS__;
+const state = { user: 'sam', draft: null, editReceipt: null, naloxone: null, id: 1 };
+
+const NOTES = {
+  sam: 'sam can only read published content. His role has the five read tools and none of the write tools.',
+  maria: 'maria can read, write drafts and edit her own content. She cannot edit articles owned by dana, a human editor.'
+};
+
+const STEPS = {
+  sam: [
+    { t: 'What can sam\'s AI do?', s: 'Ask the site which tools this user gets', run: () => call('tools/list', {}),
+      why: 'Only read tools come back. The write tools are not hidden by the AI app; Drupal never offers them because sam\'s role does not have them.' },
+    { t: 'Search for grants', s: 'A normal search on published content', run: () => tool('search_content', { query: 'grant' }),
+      why: 'Search runs as sam, through Drupal\'s normal access checks, so he gets the published grant articles.' },
+    { t: 'Search for the budget note', s: 'An unpublished internal note exists on this site', run: () => tool('search_content', { query: 'budget' }),
+      why: 'Nothing comes back. The note is there, but sam cannot see unpublished content in the browser, so his AI cannot see it either. No leaks through search.' },
+    { t: 'Try to write a draft', s: 'sam asks the AI to save a new article', run: () => tool('create_draft', { type: 'article', title: 'Draft from sam', body: 'Should not be saved.' }),
+      why: 'Refused before anything runs. The refusal is still written to the audit log.' },
+  ],
+  maria: [
+    { t: 'What can maria\'s AI do?', s: 'Same question, different person', run: () => call('tools/list', {}),
+      why: 'maria gets eight tools, including create_draft, update_node and undo_change, because her role has those permissions.' },
+    { t: 'Write a newsletter draft', s: 'Save a short item about free naloxone kits', run: async () => {
+        const r = await tool('create_draft', { type: 'article', title: 'Newsletter: free naloxone kits', body: 'Free naloxone kits are available at every community center.' });
+        const sc = r.result && r.result.structuredContent; if (sc && sc.nid) { state.draft = sc.nid; refreshSteps(); } return r; },
+      why: 'Saved, but unpublished. The AI can draft; only a human editor can publish. The answer includes a receipt.' },
+    { t: 'Try to change dana\'s article', s: 'Ask the AI to retitle the published naloxone article', run: async () => {
+        if (!state.naloxone) { const f = await rpc('tools/call', { name: 'search_content', arguments: { query: 'Naloxone' } }); const sc = f.result && f.result.structuredContent; const hit = sc && (sc.results || []).find(x => /^Naloxone/i.test(x.title)); state.naloxone = hit ? hit.nid : 1; }
+        return tool('update_node', { nid: state.naloxone, title: 'Naloxone: the catchy version' }); },
+      why: 'Refused. maria can only edit her own articles in the browser, so the AI gets exactly the same answer.' },
+    { t: 'Edit my draft', s: 'Add a line to the draft from step 2', needs: 'draft', run: async () => {
+        const r = await tool('update_node', { nid: state.draft, body: 'Free naloxone kits are available at every community center. No ID is needed.' });
+        const sc = r.result && r.result.structuredContent; if (sc && sc.receipt) { state.editReceipt = sc.receipt.receipt_id; refreshSteps(); } return r; },
+      why: 'Saved as a new revision, so the old text is kept. The answer includes a receipt for this exact change.' },
+    { t: 'Undo that edit', s: 'Reverse the change using its receipt', needs: 'editReceipt', run: () => tool('undo_change', { receipt_id: state.editReceipt }),
+      why: 'The earlier text is restored as another new revision. Undo refuses if a person edited the content in between, so it never wipes out human work.' },
+    { t: 'Show the draft\'s history', s: 'List every AI change to the draft, with receipts', needs: 'draft', run: () => tool('list_changes', { nid: state.draft }),
+      why: 'Each AI write on this page, with the tool used and whether it was undone. Nothing the AI does is hidden.' },
+  ]
+};
+
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+async function rpc(method, params) {
+  const body = { jsonrpc: '2.0', id: state.id++, method, params };
+  const res = await fetch('/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'Authorization': 'Bearer ' + TOKENS[state.user] }, body: JSON.stringify(body) });
+  const json = await res.json();
+  json.__request = body;
+  return json;
+}
+const call = (m, p) => rpc(m, p);
+const tool = (name, args) => rpc('tools/call', { name, arguments: args });
+
+function summarize(r) {
+  if (r.error) return { ok: false, html: esc(r.error.message) };
+  const res = r.result || {};
+  if (res.tools) return { ok: true, html: res.tools.length + ' tools: <b>' + res.tools.map(t => esc(t.name)).join(', ') + '</b>' };
+  if (res.isError) return { ok: false, html: esc((res.content && res.content[0] && res.content[0].text) || 'Refused') };
+  const sc = res.structuredContent || {};
+  if (sc.results) return { ok: true, html: sc.count + ' result' + (sc.count === 1 ? '' : 's') + (sc.results.length ? '<ul class="res">' + sc.results.map(x => '<li>' + esc(x.title) + '</li>').join('') + '</ul>' : '') };
+  if (sc.receipts) return { ok: true, html: sc.count + ' AI change' + (sc.count === 1 ? '' : 's') + ' on node ' + esc(sc.nid) + ', newest first' + (sc.receipts.length ? '<ul class="res">' + sc.receipts.map(c => '<li><b>' + esc(c.tool) + '</b>, ' + (c.revision_before ? 'revision ' + esc(c.revision_before) + ' to ' + esc(c.revision_after) : 'created as revision ' + esc(c.revision_after)) + (c.undone_by ? ' (later undone)' : '') + (c.undoes ? ' (reverses the edit)' : '') + '</li>').join('') + '</ul>' : '') };
+  if (sc.action === 'reverted') return { ok: true, html: 'Reverted node ' + esc(sc.nid) + ' to its earlier text.' };
+  if (sc.nid && sc.status) return { ok: true, html: 'Saved node ' + esc(sc.nid) + ' as <b>' + esc(sc.status) + '</b>.' + (sc.message ? ' ' + esc(sc.message) : '') };
+  if (sc.nid) return { ok: true, html: 'Updated node ' + esc(sc.nid) + '. ' + esc(sc.message || '') };
+  return { ok: true, html: 'Done.' };
+}
+
+async function runStep(step) {
+  const log = document.getElementById('log');
+  if (log.querySelector('.welcome')) log.innerHTML = '';
+  const div = document.createElement('div');
+  div.className = 'entry';
+  div.innerHTML = '<h3>' + esc(step.t) + '</h3><p class="ask">As <b>' + state.user + '</b>. ' + esc(step.s) + '</p><p class="empty">Calling /mcp…</p>';
+  log.prepend(div);
+  let r;
+  try { r = await step.run(); } catch (e) { r = { error: { message: 'Could not reach the site: ' + e.message } }; }
+  const s = summarize(r);
+  div.querySelector('.empty').outerHTML =
+    '<div><span class="badge ' + (s.ok ? 'ok">Allowed' : 'no">Refused') + '</span>' + s.html + '</div>' +
+    '<div class="why"><b>Why:</b> ' + esc(step.why) + '</div>' +
+    '<details><summary>Show the raw MCP request and response</summary><pre>' + esc(JSON.stringify(r.__request || {}, null, 2)) + '</pre><pre>' + esc(JSON.stringify(Object.assign({}, r, { __request: undefined }), null, 2)) + '</pre></details>';
+  loadAudit();
+}
+
+function refreshSteps() {
+  const box = document.getElementById('steps');
+  box.innerHTML = '';
+  STEPS[state.user].forEach((step, i) => {
+    const b = document.createElement('button');
+    b.className = 'step';
+    const blocked = step.needs && !state[step.needs];
+    b.disabled = !!blocked;
+    b.innerHTML = '<span class="n">' + (i + 1) + '</span>' + esc(step.t) + '<small>' + esc(blocked ? 'Do the step before this one first' : step.s) + '</small>';
+    b.onclick = () => runStep(step);
+    box.appendChild(b);
+  });
+  document.getElementById('who-note').textContent = NOTES[state.user];
+}
+
+document.querySelectorAll('.who button').forEach(btn => btn.onclick = () => {
+  state.user = btn.dataset.user;
+  document.querySelectorAll('.who button').forEach(x => x.classList.toggle('on', x === btn));
+  refreshSteps();
+});
+
+async function loadAudit() {
+  try {
+    const d = await (await fetch('/try/audit', { cache: 'no-store' })).json();
+    const el = document.getElementById('audit');
+    if (!d.rows.length) { el.innerHTML = '<p class="empty">No calls yet.</p>'; return; }
+    el.innerHTML = '<table><tr><th>Time</th><th>User</th><th>Tool</th><th>Outcome</th><th>Arguments</th></tr>' +
+      d.rows.map(r => '<tr><td>' + esc(r.time) + '</td><td>' + esc(r.user) + '</td><td>' + esc(r.tool) + '</td><td><span class="badge ' + (r.outcome === 'success' ? 'ok' : 'no') + '">' + esc(r.outcome) + '</span></td><td class="args" title="' + esc(r.arguments || '') + '">' + esc(r.arguments || '') + '</td></tr>').join('') + '</table>' +
+      '<p class="note" style="margin-top:10px">Listing tools is not a tool call, so it does not appear here.</p>';
+  } catch (e) {}
+}
+
+refreshSteps();
+loadAudit();
+</script>
+</body>
+</html>

@@ -141,6 +141,8 @@ $out = [];
 foreach (['maria', 'sam'] as $name) {
   $out[$name] = $tokens->generate((int) $users[$name]->id(), 'Demo token');
 }
+// The demo console (mcp_demo module) uses these to call /mcp without a login.
+\Drupal::state()->set('mcp_demo.tokens', $out);
 $token_file = getenv('TOKEN_FILE') ?: sys_get_temp_dir() . '/mcp_demo_tokens.json';
 file_put_contents($token_file, json_encode($out, JSON_PRETTY_PRINT));
 echo "Seeded " . count($created) . " articles, 2 pages, 3 users. Tokens written.\n";
