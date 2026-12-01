@@ -122,6 +122,31 @@ curl -s https://your-site.example/mcp \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_content","arguments":{"query":"grant"}}}'
 ```
 
+## Try the demo site
+
+`demo/` builds a complete Drupal 11 site with MCP Gateway installed and seeded: a fictional community health organization with published articles, an unpublished internal note, and three users who show the permission model.
+
+| User | Role | What their AI assistant can do |
+|---|---|---|
+| `maria` / `maria-demo` | AI assisted editor | Search, read, draft (always unpublished), edit her own content as revisions, undo |
+| `sam` / `sam-demo` | AI read only reviewer | Search and read; write tools are not even listed |
+| `dana` | Human editor, no MCP access | Owns the published articles, so maria's assistant cannot overwrite them |
+
+```bash
+./demo/setup.sh ~/mcp-demo-site          # PHP 8.3+ and Composer, SQLite, no database server
+cd ~/mcp-demo-site/web && php -S 127.0.0.1:8080 .ht.router.php
+TOKEN_FILE=~/mcp-demo-site/db/tokens.json ./demo/smoke.sh   # eight checks over real HTTP
+```
+
+Or with Docker (the site rebuilds from the seed on every start, so a hosted copy resets itself):
+
+```bash
+docker build -f demo/Dockerfile -t mcp-gateway-demo .
+docker run -p 8080:8080 -e ADMIN_PASS=change-me mcp-gateway-demo
+```
+
+The smoke test shows the point of the module in eight calls: sam sees five read tools and maria eight, a search for the internal note finds nothing, sam's write attempt is refused, maria's draft is saved unpublished with a receipt, and her attempt to edit dana's article is refused.
+
 ## OAuth 2.1 and per tool scopes
 
 The site acts as the authorization server for its own MCP endpoint, as described in the [MCP authorization specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization):
@@ -184,7 +209,7 @@ final class CountOpenRequests extends McpToolBase {
 
 ## Quality
 
-- **43 PHPUnit tests, 631 assertions**: unit (schema validation), kernel (every tool, permission matrix, hidden content leaks, receipts and undo safety rules, OAuth codes, PKCE, refresh rotation and reuse detection, scope enforcement, audit log, tokens) and functional (the full OAuth flow over HTTP, consent and deny, open redirect protection, token UI, admin pages).
+- **44 PHPUnit tests, 650 assertions**: unit (schema validation), kernel (every tool, permission matrix, hidden content leaks, receipts and undo safety rules, OAuth codes, PKCE, refresh rotation and reuse detection, scope enforcement, audit log, tokens) and functional (the full OAuth flow over HTTP, consent and deny, open redirect protection, token UI, admin pages).
 - **Verified with the official MCP SDK** (`@modelcontextprotocol/sdk`) against a live Drupal 11 site, including its OAuth client.
 - **Drupal and DrupalPractice coding standards**: zero errors (`phpcs --standard=phpcs.xml.dist`).
 - **GitHub Actions CI** on stable Drupal 11 and the 11.x development branch.

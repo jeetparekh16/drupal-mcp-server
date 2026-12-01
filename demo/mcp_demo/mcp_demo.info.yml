@@ -1,0 +1,7 @@
+name: 'MCP Gateway demo console'
+type: module
+description: 'Public no login console for the MCP Gateway demo site. Demo only, never install on a real site.'
+core_version_requirement: ^11
+package: Demo
+dependencies:
+  - mcp_gateway:mcp_gateway

@@ -1,0 +1,42 @@
+<p style="font-size:1.25em"><strong><a href="/try">Try it now in the live demo console</a></strong>: no login needed. Pick a user, click the steps, and watch the audit log.</p>
+
+<p><strong>This is a live demo of <a href="https://www.drupal.org/project/mcp_gateway">MCP Gateway</a></strong>, a Drupal 11 module that turns a Drupal site into a Model Context Protocol server. Any MCP compatible AI assistant can search, read and draft content here, and every call runs as a real Drupal user, so roles, node access and field access apply exactly as they do in the browser.</p>
+
+<h2>The idea in one sentence</h2>
+<p>The AI is never more powerful than the person using it: it drafts, a human publishes, and every change has a receipt that can be undone.</p>
+
+<h2>Who is who on this site</h2>
+<table>
+  <thead><tr><th>User</th><th>Role</th><th>What their AI assistant can do</th></tr></thead>
+  <tbody>
+    <tr><td><strong>maria</strong></td><td>AI assisted editor</td><td>Search, read, create unpublished drafts, edit her own content as new revisions, undo her changes</td></tr>
+    <tr><td><strong>sam</strong></td><td>AI read only reviewer</td><td>Search and read published content. Write tools are not even listed for him.</td></tr>
+    <tr><td><strong>dana</strong></td><td>Human content editor</td><td>No MCP access. Owns the published articles, so maria's AI cannot overwrite them.</td></tr>
+  </tbody>
+</table>
+<p><strong>Demo logins</strong>: <code>maria</code> / <code>maria-demo</code> and <code>sam</code> / <code>sam-demo</code>.</p>
+<p>There is also an unpublished internal note on the site. Try asking either assistant to find it: the gateway answers exactly as if it did not exist.</p>
+
+<h2>Try it yourself</h2>
+<p>The MCP endpoint is <code>/mcp</code> on this site (Streamable HTTP, JSON RPC 2.0).</p>
+<ol>
+  <li><strong>OAuth clients</strong>: add this site's <code>/mcp</code> URL as a remote MCP server. The client registers itself, you log in as a demo user and approve a consent screen.</li>
+  <li><strong>Token clients</strong>: log in, open your profile, go to the <em>MCP tokens</em> tab and create a token. Send it as <code>Authorization: Bearer mcp_…</code>.</li>
+</ol>
+<pre><code>curl -s SITE/mcp \
+  -H "Authorization: Bearer mcp_YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call",
+       "params":{"name":"search_content","arguments":{"query":"grant"}}}'</code></pre>
+
+<h2>What to look at</h2>
+<ul>
+  <li><strong>Reports, MCP audit log</strong>: every tool call with user, arguments, outcome and duration.</li>
+  <li><strong>Revisions</strong> on any node maria's assistant edited: each AI edit is a separate revision with a log message.</li>
+  <li><strong>Configuration, Web services, MCP Gateway</strong>: switch tools on or off for the whole site.</li>
+  <li><strong>People, Permissions</strong>: one permission per tool, per role.</li>
+</ul>
+
+<h2>Source</h2>
+<p>Module on <a href="https://www.drupal.org/project/mcp_gateway">drupal.org</a> and <a href="https://github.com/jeetparekh16/drupal-mcp-server">GitHub</a>. Built by <a href="https://www.linkedin.com/in/jeetparekh16">Jeet Parekh</a>.</p>
+<p><em>Demo content is fictional. This site resets periodically.</em></p>

@@ -1,0 +1,12 @@
+# Render blueprint for the public MCP Gateway demo (free plan).
+services:
+  - type: web
+    name: mcp-gateway-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./demo/Dockerfile
+    dockerContext: .
+    healthCheckPath: /about-demo
+    envVars:
+      - key: ADMIN_PASS
+        generateValue: true

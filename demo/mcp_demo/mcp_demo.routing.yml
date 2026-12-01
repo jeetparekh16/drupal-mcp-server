@@ -1,0 +1,16 @@
+mcp_demo.try:
+  path: '/try'
+  defaults:
+    _controller: '\Drupal\mcp_demo\Controller\TryController::page'
+  requirements:
+    _access: 'TRUE'
+  options:
+    no_cache: TRUE
+mcp_demo.audit:
+  path: '/try/audit'
+  defaults:
+    _controller: '\Drupal\mcp_demo\Controller\TryController::audit'
+  requirements:
+    _access: 'TRUE'
+  options:
+    no_cache: TRUE
